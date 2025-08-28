@@ -9,87 +9,57 @@ import java.util.HashMap;
 import java.util.concurrent.TimeUnit;
 
 @RestController
-@RequestMapping("/app/v1")
 public class StubController {
 
-    @GetMapping("/getRequest")
-    public ResponseEntity<?> handleGetRequest(
-            @RequestParam int id,
-            @RequestParam String name) {
+    // Mock данные для курсов валют
+    private final Map<String, Map<String, Object>> currencyData = Map.of(
+            "1", Map.of("code", "USD", "name", "US Dollar", "rate", 1.0),
+            "2", Map.of("code", "EUR", "name", "Euro", "rate", 0.85),
+            "3", Map.of("code", "GBP", "name", "British Pound", "rate", 0.75)
+    );
 
-        // Проверка условий
-        if (id <= 10) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("InternalServerError: id must be greater than 10");
-        }
-
-        if (name.length() <= 5) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("InternalServerError: name length must be greater than 5");
-        }
-
-        // Задержка в зависимости от id
-        try {
-            if (id > 10 && id < 50) {
-                TimeUnit.MILLISECONDS.sleep(1000);
-            } else {
-                TimeUnit.MILLISECONDS.sleep(500);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-
-        // Формирование ответа из шаблона
-        Map<String, Object> person1 = new HashMap<>();
-        person1.put("id", id);
-        person1.put("name", name);
-
+    @PostMapping("/buy")
+    public ResponseEntity<?> handleBuyRequest(@RequestBody BuyRequest request) {
+        // Просто возвращаем успешный ответ с данными из запроса
         Map<String, Object> response = new HashMap<>();
-        response.put("Person1", person1);
+        response.put("transactionId", "txn_" + System.currentTimeMillis());
+        response.put("status", "completed");
+        response.put("currency", request.getBuyCurrencyCode());
+        response.put("amount", request.getAmount());
 
         return ResponseEntity.ok(response);
     }
 
-    @PostMapping("/postRequest")
-    public ResponseEntity<?> handlePostRequest(
-            @RequestBody Map<String, Object> requestBody) {
+    @GetMapping("/info/{currencyCode}")
+    public ResponseEntity<?> getCurrencyInfo(@PathVariable String currencyCode) {
+        // Проверяем наличие валюты в mock данных
+        if (currencyData.containsKey(currencyCode)) {
+            return ResponseEntity.ok(currencyData.get(currencyCode));
+        } else {
+            return ResponseEntity.notFound().build();
+        }
+    }
 
-        // Проверка на пустые поля
-        if (requestBody.get("name") == null || requestBody.get("name").toString().isEmpty() ||
-                requestBody.get("surname") == null || requestBody.get("surname").toString().isEmpty() ||
-                requestBody.get("age") == null) {
+    // Внутренний класс для десериализации JSON запроса
+    public static class BuyRequest {
+        private String buyCurrencyCode;
+        private double amount;
 
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("InternalServerError: name, surname and age must not be empty");
+        // Геттеры и сеттеры
+        public String getBuyCurrencyCode() {
+            return buyCurrencyCode;
         }
 
-        // Извлечение параметров
-        String name = requestBody.get("name").toString();
-        String surname = requestBody.get("surname").toString();
-        int age;
-
-        try {
-            age = Integer.parseInt(requestBody.get("age").toString());
-        } catch (NumberFormatException e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("InternalServerError: age must be a number");
+        public void setBuyCurrencyCode(String buyCurrencyCode) {
+            this.buyCurrencyCode = buyCurrencyCode;
         }
 
-        // Формирование ответа из шаблона
-        Map<String, Object> person1 = new HashMap<>();
-        person1.put("name", name);
-        person1.put("surname", surname);
-        person1.put("age", age);
+        public double getAmount() {
+            return amount;
+        }
 
-        Map<String, Object> person2 = new HashMap<>();
-        person2.put("name", surname);
-        person2.put("surname", name);
-        person2.put("age", age * 2);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("Person1", person1);
-        response.put("Person2", person2);
-
-        return ResponseEntity.ok(response);
+        public void setAmount(double amount) {
+            this.amount = amount;
+        }
     }
 }
